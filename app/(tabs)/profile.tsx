@@ -98,6 +98,9 @@ export default function ProfileScreen() {
 
   const avatarLetter = (profile?.full_name || profile?.phone || profile?.email || 'G').trim().charAt(0).toUpperCase();
   const version = Constants.expoConfig?.version ?? '1.0.0';
+  const buildNumber = Constants.expoConfig?.android?.versionCode ?? BUILD_TAG ?? null;
+  const buildLabel = buildNumber ? `build ${buildNumber}` : 'build unknown';
+
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -230,8 +233,7 @@ export default function ProfileScreen() {
           <AppButton title="Sign out" variant="ghost" leftIcon="log-out-outline" onPress={confirmSignOut} />
           <TermsLink style={styles.terms} />
           <Text style={styles.version}>
-            GalliRent v{version}
-            {BUILD_TAG ? ` · build ${BUILD_TAG}` : ''} · in.gallirent.app · Android
+            GalliRent v{version} · {buildLabel} · in.gallirent.app · Android
           </Text>
         </View>
       </ScrollView>

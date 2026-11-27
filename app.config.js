@@ -54,7 +54,9 @@ const baseConfig = {
   },
   "android": {
     "package": "in.gallirent.app",
-    "versionCode": 1,
+    // CI passes BUILD_NUMBER so every APK has a distinct, increasing versionCode
+    // (Play Console requires monotonically increasing values).
+    "versionCode": Number(process.env.BUILD_NUMBER || 1),
     "adaptiveIcon": {
       "foregroundImage": "./assets/adaptive-icon.png",
       "backgroundColor": "#047857"

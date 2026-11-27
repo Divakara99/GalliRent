@@ -20,9 +20,11 @@ export const SUPABASE_ANON_KEY = required('EXPO_PUBLIC_SUPABASE_ANON_KEY', proce
 export const ADMOB_ANDROID_APP_ID = optional('EXPO_PUBLIC_ADMOB_ANDROID_APP_ID');
 export const DEV_BANNER_UNIT_ID = optional('EXPO_PUBLIC_ADMOB_BANNER_UNIT_ID');
 export const DEV_REWARDED_UNIT_ID = optional('EXPO_PUBLIC_ADMOB_REWARDED_UNIT_ID');
-export const TERMS_URL = optional('EXPO_PUBLIC_TERMS_URL');
+// Literal member access on purpose: Expo's Babel transform only inlines
+// `process.env.EXPO_PUBLIC_*` written exactly like this, not `process.env[name]`.
+export const TERMS_URL = process.env.EXPO_PUBLIC_TERMS_URL?.trim() || undefined;
 
 /** CI run number baked at build time, so a test APK can be identified on-device. */
-export const BUILD_TAG = optional('EXPO_PUBLIC_BUILD_TAG');
+export const BUILD_TAG = process.env.EXPO_PUBLIC_BUILD_TAG?.trim() || undefined;
 
 export const IS_DEV = typeof __DEV__ === 'boolean' ? __DEV__ : process.env.NODE_ENV !== 'production';
