@@ -130,7 +130,8 @@ export default function ListingDetailScreen() {
         <View style={styles.photoCard}>
           <PhotoCarousel
             paths={listing.photo_paths ?? []}
-            height={250}
+            height={280}
+            contentFit="contain"
             onPressPhoto={(index) => setViewerIndex(index)}
           />
         </View>

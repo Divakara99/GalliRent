@@ -204,11 +204,14 @@ export default function HomeFeedScreen() {
         <FlatList
           data={listings}
           keyExtractor={(item) => item.id}
+          numColumns={2}
+          columnWrapperStyle={styles.gridRow}
           contentContainerStyle={listings.length === 0 ? styles.emptyList : styles.listContent}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(false); }} tintColor={colors.emerald} />}
           renderItem={({ item }) => (
             <ListingCard
               listing={item}
+              compact
               onPress={() => router.push({ pathname: '/listing/[id]', params: { id: item.id } })}
             />
           )}
@@ -250,6 +253,7 @@ const styles = StyleSheet.create({
   rentRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   rentInput: { flex: 1, minHeight: 40, borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, paddingHorizontal: spacing.md, color: colors.slateDark, backgroundColor: colors.surface, fontSize: 13 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  gridRow: { gap: spacing.md, paddingHorizontal: spacing.md, marginBottom: spacing.md },
   listContent: { paddingTop: spacing.lg, paddingBottom: spacing.xl },
   emptyList: { flexGrow: 1, paddingTop: spacing.xxl },
 });

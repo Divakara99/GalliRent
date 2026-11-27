@@ -10,11 +10,14 @@ export function PhotoCarousel({
   paths,
   height = 190,
   onPressPhoto,
+  contentFit = 'cover',
 }: {
   paths: string[];
   height?: number;
   /** Tapping a photo opens the full-screen viewer (uncropped). */
   onPressPhoto?: (index: number) => void;
+  /** 'contain' shows the whole photo (letterboxed) instead of cropping to fill. */
+  contentFit?: 'cover' | 'contain';
 }) {
   const [width, setWidth] = useState(320);
   const [index, setIndex] = useState(0);
@@ -55,7 +58,7 @@ export function PhotoCarousel({
             <Image
               source={{ uri: listingPhotoUrl(item) }}
               style={{ width, height }}
-              contentFit="cover"
+              contentFit={contentFit}
               cachePolicy="memory-disk"
               transition={120}
               accessibilityLabel="Property photo"
