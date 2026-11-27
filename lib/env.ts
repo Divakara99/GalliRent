@@ -22,4 +22,7 @@ export const DEV_BANNER_UNIT_ID = optional('EXPO_PUBLIC_ADMOB_BANNER_UNIT_ID');
 export const DEV_REWARDED_UNIT_ID = optional('EXPO_PUBLIC_ADMOB_REWARDED_UNIT_ID');
 export const TERMS_URL = optional('EXPO_PUBLIC_TERMS_URL');
 
+/** CI run number baked at build time, so a test APK can be identified on-device. */
+export const BUILD_TAG = optional('EXPO_PUBLIC_BUILD_TAG');
+
 export const IS_DEV = typeof __DEV__ === 'boolean' ? __DEV__ : process.env.NODE_ENV !== 'production';

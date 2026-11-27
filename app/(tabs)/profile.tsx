@@ -16,6 +16,7 @@ import { AppButton } from '@/components/AppButton';
 import { FormField } from '@/components/FormField';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TermsLink } from '@/components/TermsLink';
+import { BUILD_TAG } from '@/lib/env';
 import { formatDateTime, formatINR, toNumber } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { colors, radius, shadows, spacing } from '@/lib/theme';
@@ -228,7 +229,10 @@ export default function ProfileScreen() {
         <View style={styles.footer}>
           <AppButton title="Sign out" variant="ghost" leftIcon="log-out-outline" onPress={confirmSignOut} />
           <TermsLink style={styles.terms} />
-          <Text style={styles.version}>GalliRent v{version} · in.gallirent.app · Android</Text>
+          <Text style={styles.version}>
+            GalliRent v{version}
+            {BUILD_TAG ? ` · build ${BUILD_TAG}` : ''} · in.gallirent.app · Android
+          </Text>
         </View>
       </ScrollView>
     </SafeAreaView>
