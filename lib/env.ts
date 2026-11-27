@@ -24,6 +24,19 @@ export const DEV_REWARDED_UNIT_ID = optional('EXPO_PUBLIC_ADMOB_REWARDED_UNIT_ID
 // `process.env.EXPO_PUBLIC_*` written exactly like this, not `process.env[name]`.
 export const TERMS_URL = process.env.EXPO_PUBLIC_TERMS_URL?.trim() || undefined;
 
+/** Maps SDK + Geocoding key, inlined at build time by Expo. */
+export const GOOGLE_MAPS_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() || undefined;
+
+/**
+ * SHA-1 of the certificate that signs the installed APK, uppercase hex without
+ * colons. Needed so Geocoding web-service calls satisfy an "Android apps" key
+ * restriction. Override with EXPO_PUBLIC_ANDROID_CERT_SHA1 once builds are
+ * signed with the Play release key.
+ */
+export const ANDROID_CERT_SHA1 =
+  process.env.EXPO_PUBLIC_ANDROID_CERT_SHA1?.trim().toUpperCase() ||
+  'F5AE987175CF2525419C2979662903E6377B3708';
+
 /** CI run number baked at build time, so a test APK can be identified on-device. */
 export const BUILD_TAG = process.env.EXPO_PUBLIC_BUILD_TAG?.trim() || undefined;
 

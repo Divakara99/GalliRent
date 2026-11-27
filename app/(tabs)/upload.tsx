@@ -22,6 +22,7 @@ import { FormField } from '@/components/FormField';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TermsLink } from '@/components/TermsLink';
 import { createListing, getPostRewardSummary } from '@/lib/api';
+import { resolveAddress } from '@/lib/geocode';
 import {
   errorMessage,
   formatINR,
@@ -72,6 +73,10 @@ export default function UploadScreen() {
   const [rewardError, setRewardError] = useState<string | null>(null);
   const [showMap, setShowMap] = useState(false);
   const mapRef = useRef<MapView | null>(null);
+  const [addressLoading, setAddressLoading] = useState(false);
+  const [resolvedAddress, setResolvedAddress] = useState<string | null>(null);
+  const [addressSource, setAddressSource] = useState<'google' | 'device' | null>(null);
+  const addressRequest = useRef(0);
 
   const approxPreview = useMemo(() => {
     const trimmed = landmark.trim().split(',')[0]?.trim() ?? '';
@@ -81,16 +86,35 @@ export default function UploadScreen() {
   const applyPlace = useCallback(async (latitude: number, longitude: number) => {
     setPin({ latitude, longitude });
     setRegion({ latitude, longitude, latitudeDelta: 0.008, longitudeDelta: 0.008 });
+
+    // Last pin wins: ignore a slower response for an older position.
+    const requestId = addressRequest.current + 1;
+    addressRequest.current = requestId;
+    setAddressLoading(true);
+
     try {
-      const places = await Location.reverseGeocodeAsync({ latitude, longitude });
-      const place = places[0];
-      if (!place) return;
-      const nearby = place.name || place.street || place.district || place.subregion;
-      if (nearby) setLandmark((previous) => previous.trim() || nearby);
-      if (place.district || place.subregion) setArea((previous) => previous.trim() || place.district || place.subregion || '');
-      if (place.city) setCity((previous) => previous.trim() || place.city || '');
+      const address = await resolveAddress(latitude, longitude);
+      if (addressRequest.current !== requestId) return;
+      if (!address) {
+        setResolvedAddress(null);
+        setAddressSource(null);
+        return;
+      }
+
+      // Pin moved => address details follow the pin.
+      if (address.landmark) setLandmark(address.landmark);
+      if (address.area) setArea(address.area);
+      if (address.city) setCity(address.city);
+      setResolvedAddress(address.formatted || null);
+      setAddressSource(address.source);
     } catch (error) {
-      console.warn('Reverse geocode failed', errorMessage(error));
+      if (addressRequest.current === requestId) {
+        setResolvedAddress(null);
+        setAddressSource(null);
+        console.warn('Reverse geocode failed', errorMessage(error));
+      }
+    } finally {
+      if (addressRequest.current === requestId) setAddressLoading(false);
     }
   }, []);
 
@@ -445,11 +469,32 @@ export default function UploadScreen() {
             />
 
             {pin ? (
-              <View style={styles.coordRow}>
-                <Ionicons name="lock-closed-outline" size={13} color={colors.slateMedium} />
-                <Text style={styles.coordText}>
-                  Private pin saved · {pin.latitude.toFixed(5)}, {pin.longitude.toFixed(5)}
-                </Text>
+              <View style={styles.addressBox}>
+                <View style={styles.addressHeader}>
+                  <Ionicons name="location" size={14} color={colors.emerald} />
+                  <Text style={styles.addressLabel}>
+                    {addressLoading ? 'Looking up this spot…' : 'Address filled from the pin'}
+                  </Text>
+                  {addressLoading ? <ActivityIndicator size="small" color={colors.emerald} /> : null}
+                </View>
+                {resolvedAddress ? (
+                  <Text style={styles.addressText}>{resolvedAddress}</Text>
+                ) : (
+                  <Text style={styles.addressHint}>
+                    Drag the pin or tap the map to place it exactly. Area and city fill in automatically.
+                  </Text>
+                )}
+                {addressSource === 'device' ? (
+                  <Text style={styles.addressHint}>
+                    Using the phone geocoder — exact Google names need the Geocoding API enabled.
+                  </Text>
+                ) : null}
+                <View style={styles.coordRow}>
+                  <Ionicons name="lock-closed-outline" size={13} color={colors.slateMedium} />
+                  <Text style={styles.coordText}>
+                    Private pin saved · {pin.latitude.toFixed(5)}, {pin.longitude.toFixed(5)}
+                  </Text>
+                </View>
               </View>
             ) : null}
           </View>
@@ -630,6 +675,17 @@ const styles = StyleSheet.create({
   mapPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, padding: spacing.lg },
   mapPlaceholderText: { fontSize: 12, color: colors.slateMedium, textAlign: 'center' },
   mapButton: { marginTop: spacing.md },
+  addressBox: {
+    marginTop: spacing.sm,
+    padding: spacing.sm,
+    borderRadius: 10,
+    backgroundColor: colors.emeraldLight,
+    gap: 4,
+  },
+  addressHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  addressLabel: { flex: 1, fontSize: 12, fontWeight: '600', color: colors.emeraldDark },
+  addressText: { fontSize: 12, color: colors.slate, lineHeight: 17 },
+  addressHint: { fontSize: 11, color: colors.slateMedium, lineHeight: 16 },
   coordRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: spacing.sm },
   coordText: { fontSize: 10, color: colors.slateMedium },
   preview: {
