@@ -96,6 +96,14 @@ export async function fetchListingFeed(filters: FeedFilters = {}): Promise<Listi
     query = query.lte('expected_rent', filters.maxRent);
   }
 
+  const area = sanitizePostgrestSearch(filters.area ?? '');
+  if (area) {
+    query = query.or([`area.ilike.%${area}%`, `city.ilike.%${area}%`].join(','));
+  }
+  if (filters.availableNow) {
+    query = query.eq('available_now', true);
+  }
+
   const { data, error } = await query;
   if (error) throw new Error(error.message);
   return (data ?? []) as ListingFeedItem[];
@@ -198,6 +206,58 @@ export async function pollUnlockCommit(
   );
 }
 
+/** One verified ad (or Premium) reveals contact + exact pin together. */
+export async function unlockListingDetails(postId: string, nonce: string): Promise<UnlockResult> {
+  const { data, error } = await supabase.rpc('unlock_listing_details', {
+    p_post_id: postId,
+    p_reward_nonce: nonce,
+  });
+  return unwrap<UnlockResult>(data, error, 'Unable to consume the verified ad reward.');
+}
+
+/** Premium path for the combined unlock: both private values, no ad, ₹0 reward. */
+export async function unlockPremiumDetails(postId: string): Promise<UnlockResult> {
+  const [contact, location] = await Promise.all([
+    unlockPremiumFeature(postId, 'contact'),
+    unlockPremiumFeature(postId, 'location'),
+  ]);
+  if (!contact.ok) return contact;
+  return {
+    ...contact,
+    secret: { ...(contact.secret ?? {}), ...(location.ok ? location.secret ?? {} : {}) },
+  };
+}
+
+/** SSV for the combined unlock; same retry window as pollUnlockCommit. */
+export async function pollUnlockDetails(postId: string, nonce: string): Promise<UnlockResult> {
+  let last: UnlockResult | null = null;
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const result = await unlockListingDetails(postId, nonce);
+    last = result;
+    if (result.ok) return result;
+    if (result.code !== 'PENDING_SSV') {
+      throw new Error(result.message || 'The verified reward could not be used.');
+    }
+    await delay(1500);
+  }
+  throw new Error(
+    last?.message || 'Google reward verification is taking longer than expected. Please reopen this post shortly.',
+  );
+}
+
+/** Restores an already-active combined unlock (contact + exact pin). */
+export async function getListingSecretAll(postId: string): Promise<SecretResult> {
+  const [contact, location] = await Promise.all([
+    getListingSecret(postId, 'contact'),
+    getListingSecret(postId, 'location'),
+  ]);
+  if (!contact.ok) return contact;
+  return {
+    ...contact,
+    secret: { ...(contact.secret ?? {}), ...(location.ok ? location.secret ?? {} : {}) },
+  };
+}
+
 export async function reportListing(
   listingId: string,
   reason: 'ALREADY_RENTED' | 'FAKE' | 'WRONG_DETAILS',
@@ -230,6 +290,8 @@ export async function createListing(input: CreateListingInput): Promise<{ listin
     p_expected_rent: input.expectedRent,
     p_deposit: input.deposit,
     p_notes: input.notes,
+    p_available_now: input.availableNow,
+    p_available_from: input.availableFrom,
   });
   const result = unwrap<{ ok: boolean; listing: MyListing; message?: string }>(
     data,

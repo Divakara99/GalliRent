@@ -6,7 +6,11 @@ import { AppButton } from './AppButton';
 import {
   claimPendingAdRewards,
   getListingSecret,
+  getListingSecretAll,
   pollUnlockCommit,
+  pollUnlockDetails,
+  unlockListingDetails,
+  unlockPremiumDetails,
   unlockPremiumFeature,
 } from '@/lib/api';
 import { effectiveRewardedAdUnitId } from '@/lib/admobConfig';
@@ -26,6 +30,8 @@ interface AdUnlockButtonProps {
   serverTimeOffsetMs: number;
   initialUnlock?: PostUnlock | null;
   onAccessChange?: (active: boolean) => void;
+  /** One ad unlocks the owner contact AND the exact pin in the same 10-minute window. */
+  unlockEverything?: boolean;
 }
 
 export function AdUnlockButton({
@@ -36,6 +42,7 @@ export function AdUnlockButton({
   serverTimeOffsetMs,
   initialUnlock,
   onAccessChange,
+  unlockEverything = false,
 }: AdUnlockButtonProps) {
   const { settings, userId, syncServerTime } = useAppState();
   const unlockMinutes = settings?.unlock_duration_minutes ?? 10;
@@ -122,7 +129,8 @@ export function AdUnlockButton({
     if (!expiresAt || secret || isPremium || fetchedForExpiryRef.current === expiresAt) return;
     let alive = true;
     fetchedForExpiryRef.current = expiresAt;
-    void getListingSecret(listingId, unlockType)
+    const restore = unlockEverything ? getListingSecretAll(listingId) : getListingSecret(listingId, unlockType);
+    void restore
       .then((result) => {
         if (!alive) return;
         if (result.ok) applyResult(result);
@@ -136,7 +144,7 @@ export function AdUnlockButton({
         if (alive) console.warn('Unable to restore unlock secret', errorMessage(error));
       });
     return () => { alive = false; };
-  }, [applyResult, expiresAt, isPremium, listingId, secret, unlockType]);
+  }, [applyResult, expiresAt, isPremium, listingId, secret, unlockEverything, unlockType]);
 
   const runExternalAction = useCallback(async (action: () => Promise<void>) => {
     try {
@@ -159,13 +167,17 @@ export function AdUnlockButton({
       });
 
       if (isPremium) {
-        const result = await unlockPremiumFeature(listingId, unlockType);
+        const result = unlockEverything
+          ? await unlockPremiumDetails(listingId)
+          : await unlockPremiumFeature(listingId, unlockType);
         applyResult(result);
         return;
       }
 
       if (expiresAt && new Date(expiresAt).getTime() > serverNow()) {
-        const result = await getListingSecret(listingId, unlockType);
+        const result = unlockEverything
+          ? await getListingSecretAll(listingId)
+          : await getListingSecret(listingId, unlockType);
         applyResult(result);
         return;
       }
@@ -191,7 +203,9 @@ export function AdUnlockButton({
         onEarnedReward: async () => {
           // This is the ONLY path to unlock_post_feature for a free user.
           // The RPC refuses the nonce until Google's signed SSV callback exists.
-          const result = await pollUnlockCommit(listingId, unlockType, nonce);
+          const result = unlockEverything
+            ? await pollUnlockDetails(listingId, nonce)
+            : await pollUnlockCommit(listingId, unlockType, nonce);
           applyResult(result);
         },
       });
@@ -214,6 +228,7 @@ export function AdUnlockButton({
     listingId,
     serverNow,
     settings,
+    unlockEverything,
     unlockMinutes,
     unlockType,
     userId,
@@ -229,7 +244,7 @@ export function AdUnlockButton({
     : isPremium
       ? 'Unlock instantly with Premium'
       : isUnlockActive
-        ? `Show ${unlockType === 'contact' ? 'Owner Number' : 'Google Maps Location'} · ${formatCountdown(remainingMs)}`
+        ? `${unlockEverything ? 'Show owner number + exact address' : unlockType === 'contact' ? 'Show Owner Number' : 'Google Maps Location'} · ${formatCountdown(remainingMs)}`
         : title;
 
   return (
@@ -252,7 +267,7 @@ export function AdUnlockButton({
 
       {status ? <Text style={styles.status}>{status}</Text> : null}
 
-      {unlockType === 'contact' && phone ? (
+      {(unlockEverything || unlockType === 'contact') && phone ? (
         <View>
           <Text style={styles.secret}>+91 {phone}</Text>
           <View style={styles.actions}>
@@ -275,9 +290,11 @@ export function AdUnlockButton({
         </View>
       ) : null}
 
-      {unlockType === 'location' && hasLocation ? (
+      {(unlockEverything || unlockType === 'location') && hasLocation ? (
         <View>
-          <Text style={styles.secret}>Exact coordinates available privately</Text>
+          <Text style={styles.secret}>
+            {hasLocation ? `Exact pin · ${toNumber(lat).toFixed(5)}, ${toNumber(lng).toFixed(5)}` : 'Exact coordinates available privately'}
+          </Text>
           <AppButton
             title="Open in Google Maps"
             leftIcon="navigate-outline"

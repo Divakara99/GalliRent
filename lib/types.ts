@@ -75,6 +75,8 @@ export interface ListingFeedItem {
   last_vacant_confirmed_at: string;
   location_precision_m: number;
   view_count: number;
+  available_now?: boolean;
+  available_from?: string | null;
 }
 
 export interface MyListing extends ListingFeedItem {
@@ -279,6 +281,8 @@ export interface FeedFilters {
   propertyType?: PropertyType | 'ALL';
   minRent?: number;
   maxRent?: number;
+  area?: string;
+  availableNow?: boolean;
 }
 
 export interface CreateListingInput {
@@ -296,6 +300,10 @@ export interface CreateListingInput {
   expectedRent: number;
   deposit: number;
   notes: string;
+  /** True when the property is ready for a tenant today. */
+  availableNow: boolean;
+  /** ISO date (YYYY-MM-DD) used when availableNow is false. */
+  availableFrom: string | null;
 }
 
 export interface WithdrawalInput {

@@ -15,10 +15,11 @@ import { AdUnlockButton } from '@/components/AdUnlockButton';
 import { AppButton } from '@/components/AppButton';
 import { BannerAdSlot } from '@/components/BannerAdSlot';
 import { PhotoCarousel } from '@/components/PhotoCarousel';
+import { PhotoViewer } from '@/components/PhotoViewer';
 import { ReportButton } from '@/components/ReportButton';
 import { SaveButton } from '@/components/SaveButton';
 import { fetchListingById, fetchMyUnlocks, getMyListings, recordAdView } from '@/lib/api';
-import { errorMessage, formatINR, freshnessLabel, propertyTypeLabel } from '@/lib/format';
+import { availabilityLabel, errorMessage, formatINR, freshnessLabel, propertyTypeLabel } from '@/lib/format';
 import { colors, radius, shadows, spacing } from '@/lib/theme';
 import type { ListingFeedItem, MyListing, PostUnlock, UnlockType } from '@/lib/types';
 import { useAppState } from '@/providers/AppStateProvider';
@@ -28,6 +29,7 @@ export default function ListingDetailScreen() {
   const router = useRouter();
   const { premiumActive, serverTimeOffsetMs, settings } = useAppState();
   const [listing, setListing] = useState<ListingFeedItem | null>(null);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [contactUnlocked, setContactUnlocked] = useState(false);
   const [locationUnlocked, setLocationUnlocked] = useState(false);
@@ -126,8 +128,19 @@ export default function ListingDetailScreen() {
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.photoCard}>
-          <PhotoCarousel paths={listing.photo_paths ?? []} height={250} />
+          <PhotoCarousel
+            paths={listing.photo_paths ?? []}
+            height={250}
+            onPressPhoto={(index) => setViewerIndex(index)}
+          />
         </View>
+
+        <PhotoViewer
+          paths={listing.photo_paths ?? []}
+          initialIndex={viewerIndex ?? 0}
+          visible={viewerIndex !== null}
+          onClose={() => setViewerIndex(null)}
+        />
 
         <View style={styles.body}>
           <View style={styles.titleRow}>
@@ -153,6 +166,11 @@ export default function ListingDetailScreen() {
               <Text style={styles.deposit}>{formatINR(listing.deposit)}</Text>
               <Text style={styles.priceCaption}>Deposit</Text>
             </View>
+          </View>
+
+          <View style={styles.availabilityRow}>
+            <Ionicons name="key-outline" size={16} color={colors.emerald} />
+            <Text style={styles.availabilityText}>{availabilityLabel(listing)}</Text>
           </View>
 
           <View style={styles.landmarkCard}>
@@ -195,29 +213,19 @@ export default function ListingDetailScreen() {
               <Text style={styles.unlockHint}>
                 {premiumActive
                   ? 'Premium is active: instant access with no ads and ₹0.00 credited to the uploader.'
-                  : `Watch one complete rewarded ad to unlock for ${unlockMinutes} minutes. The timer is verified on the server; repeat unlocks credit ₹0.00.`}
+                  : `Watch one complete rewarded ad to unlock the owner number and the exact address together for ${unlockMinutes} minutes. No second ad. The timer is verified on the server; repeat unlocks credit ₹0.00.`}
               </Text>
 
               <AdUnlockButton
                 listingId={listing.id}
                 unlockType="contact"
-                title={`View Owner Number (Watch Ad for ${unlockMinutes} Mins)`}
+                unlockEverything
+                title={`Unlock owner number + exact address (Watch 1 Ad for ${unlockMinutes} Mins)`}
                 isPremium={premiumActive}
                 serverTimeOffsetMs={serverTimeOffsetMs}
-                initialUnlock={activeUnlock('contact')}
+                initialUnlock={activeUnlock('contact') ?? activeUnlock('location')}
                 onAccessChange={(active) => {
                   setContactUnlocked(active);
-                  if (active) void load();
-                }}
-              />
-              <AdUnlockButton
-                listingId={listing.id}
-                unlockType="location"
-                title={`Exact Google Maps Location (Watch Ad for ${unlockMinutes} Mins)`}
-                isPremium={premiumActive}
-                serverTimeOffsetMs={serverTimeOffsetMs}
-                initialUnlock={activeUnlock('location')}
-                onAccessChange={(active) => {
                   setLocationUnlocked(active);
                   if (active) void load();
                 }}
@@ -323,6 +331,17 @@ const styles = StyleSheet.create({
   depositWrap: { alignItems: 'flex-end' },
   deposit: { fontSize: 17, fontWeight: '700', color: colors.slateDark },
   priceCaption: { fontSize: 11, color: colors.slateMedium, marginTop: 2 },
+  availabilityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: spacing.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.emeraldLight,
+  },
+  availabilityText: { fontSize: 13, fontWeight: '600', color: colors.emeraldDark },
   landmarkCard: {
     flexDirection: 'row',
     gap: spacing.sm,

@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { formatINR, freshnessLabel, propertyTypeLabel } from '@/lib/format';
+import { availabilityBadge, formatINR, freshnessLabel, propertyTypeLabel } from '@/lib/format';
 import { colors, radius, shadows, spacing } from '@/lib/theme';
 import type { ListingFeedItem } from '@/lib/types';
 import { PhotoCarousel } from './PhotoCarousel';
+import { PhotoViewer } from './PhotoViewer';
 import { SaveButton } from './SaveButton';
 
 export function ListingCard({
@@ -17,6 +18,8 @@ export function ListingCard({
   onPress: () => void;
   onToggled?: (saved: boolean) => void;
 }) {
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -25,12 +28,20 @@ export function ListingCard({
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.photoWrap}>
-        <PhotoCarousel paths={listing.photo_paths ?? []} height={190} />
+        <PhotoCarousel
+          paths={listing.photo_paths ?? []}
+          height={200}
+          onPressPhoto={(index) => setViewerIndex(index)}
+        />
         <View style={styles.typeChip}>
           <Text style={styles.typeText}>{propertyTypeLabel(listing.property_type)}</Text>
         </View>
         <View style={styles.saveWrap} onStartShouldSetResponder={() => true}>
           <SaveButton listingId={listing.id} onToggled={onToggled} />
+        </View>
+        <View style={styles.availabilityChip}>
+          <Ionicons name="key-outline" size={11} color={colors.emeraldDark} />
+          <Text style={styles.availabilityText}>{availabilityBadge(listing)}</Text>
         </View>
       </View>
 
@@ -57,6 +68,13 @@ export function ListingCard({
           <Text style={styles.footerText}>Exact pin &amp; owner number unlock after verification</Text>
         </View>
       </View>
+
+      <PhotoViewer
+        paths={listing.photo_paths ?? []}
+        initialIndex={viewerIndex ?? 0}
+        visible={viewerIndex !== null}
+        onClose={() => setViewerIndex(null)}
+      />
     </Pressable>
   );
 }
@@ -84,6 +102,19 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(4, 120, 87, 0.94)',
   },
   typeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
+  availabilityChip: {
+    position: 'absolute',
+    left: 10,
+    bottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(209,250,229,0.95)',
+  },
+  availabilityText: { fontSize: 10, fontWeight: '700', color: colors.emeraldDark },
   saveWrap: { position: 'absolute', top: spacing.md, right: spacing.md },
   body: { padding: spacing.lg },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },

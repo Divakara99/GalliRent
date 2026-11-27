@@ -46,6 +46,15 @@ const DEFAULT_REGION: Region = {
   longitudeDelta: 0.05,
 };
 
+const AVAILABILITY_CHOICES: { value: 'now' | '5' | '10' | '15' | '30' | 'custom'; label: string }[] = [
+  { value: 'now', label: 'Ready now' },
+  { value: '5', label: 'In 5 days' },
+  { value: '10', label: 'In 10 days' },
+  { value: '15', label: 'In 15 days' },
+  { value: '30', label: 'In 30 days' },
+  { value: 'custom', label: 'Pick a date' },
+];
+
 export default function UploadScreen() {
   const router = useRouter();
   const { userId, refresh } = useAppState();
@@ -72,6 +81,8 @@ export default function UploadScreen() {
   const [reward, setReward] = useState<PostRewardSummary | null>(null);
   const [rewardError, setRewardError] = useState<string | null>(null);
   const [showMap, setShowMap] = useState(false);
+  const [availabilityChoice, setAvailabilityChoice] = useState<'now' | '5' | '10' | '15' | '30' | 'custom'>('now');
+  const [customDate, setCustomDate] = useState('');
   const mapRef = useRef<MapView | null>(null);
   const [addressLoading, setAddressLoading] = useState(false);
   const [resolvedAddress, setResolvedAddress] = useState<string | null>(null);
@@ -253,7 +264,30 @@ export default function UploadScreen() {
     setLandmark('');
     setArea('');
     setCity('');
+    setAvailabilityChoice('now');
+    setCustomDate('');
   };
+
+  const resolveAvailability = useCallback((): { availableNow: boolean; availableFrom: string | null } | null => {
+    if (availabilityChoice === 'now') return { availableNow: true, availableFrom: null };
+    if (availabilityChoice === 'custom') {
+      const raw = customDate.trim();
+      const iso = /^(\d{4})-(\d{2})-(\d{2})$/.test(raw)
+        ? raw
+        : /^(\d{2})[/-](\d{2})[/-](\d{4})$/.test(raw)
+          ? `${raw.slice(6, 10)}-${raw.slice(3, 5)}-${raw.slice(0, 2)}`
+          : null;
+      if (!iso) return null;
+      const parsed = new Date(`${iso}T00:00:00`);
+      if (Number.isNaN(parsed.getTime())) return null;
+      return { availableNow: false, availableFrom: iso };
+    }
+    const days = Number(availabilityChoice);
+    const from = new Date();
+    from.setDate(from.getDate() + days);
+    const iso = `${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, '0')}-${String(from.getDate()).padStart(2, '0')}`;
+    return { availableNow: false, availableFrom: iso };
+  }, [availabilityChoice, customDate]);
 
   const submit = async () => {
     if (busy) return;
@@ -287,6 +321,11 @@ export default function UploadScreen() {
       Alert.alert('Check the rent', 'Enter the monthly rent in rupees.');
       return;
     }
+    const availability = resolveAvailability();
+    if (!availability) {
+      Alert.alert('Check the availability date', 'Enter the date as DD/MM/YYYY (for example 05/12/2026).');
+      return;
+    }
     setBusy(true);
     setUploadLabel('Compressing photos…');
     let uploadedPaths: string[] = [];
@@ -310,6 +349,8 @@ export default function UploadScreen() {
         expectedRent,
         deposit: Number.isFinite(depositAmount) ? depositAmount : 0,
         notes: notes.trim(),
+        availableNow: availability.availableNow,
+        availableFrom: availability.availableFrom,
       });
       void refresh();
       resetForm();
@@ -520,7 +561,39 @@ export default function UploadScreen() {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.sectionTitle}>5. Owner contact</Text>
+            <Text style={styles.sectionTitle}>5. When is it available?</Text>
+            <Text style={styles.sectionHint}>
+              Seekers filter on this. Choose when a tenant can actually move in.
+            </Text>
+            <View style={styles.availabilityChips}>
+              {AVAILABILITY_CHOICES.map((choice) => (
+                <Pressable
+                  key={choice.value}
+                  accessibilityRole="button"
+                  onPress={() => setAvailabilityChoice(choice.value)}
+                  style={[styles.availChip, availabilityChoice === choice.value && styles.availChipActive]}
+                >
+                  <Text style={[styles.availChipText, availabilityChoice === choice.value && styles.availChipTextActive]}>
+                    {choice.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            {availabilityChoice === 'custom' ? (
+              <FormField
+                label="Available from"
+                value={customDate}
+                onChangeText={setCustomDate}
+                placeholder="05/12/2026"
+                helper="Type the date as DD/MM/YYYY."
+                keyboardType="numbers-and-punctuation"
+                maxLength={10}
+              />
+            ) : null}
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>6. Owner contact</Text>
             <FormField label="Owner name" value={ownerName} onChangeText={setOwnerName} placeholder="Ravi Kumar" maxLength={80} />
             <FormField
               label="Owner mobile (10 digits)"
@@ -534,7 +607,7 @@ export default function UploadScreen() {
 
           <View style={styles.card}>
             <View style={styles.rewardHead}>
-              <Text style={styles.sectionTitle}>6. Your posting reward</Text>
+              <Text style={styles.sectionTitle}>7. Your posting reward</Text>
               {rewardEnabled ? (
                 <View style={styles.rewardPill}>
                   <Ionicons name="lock-closed" size={11} color={colors.emeraldDark} />
@@ -661,6 +734,18 @@ const styles = StyleSheet.create({
   typeChipActive: { backgroundColor: colors.emerald, borderColor: colors.emerald },
   typeText: { fontSize: 12, fontWeight: '700', color: colors.slateMedium },
   typeTextActive: { color: '#FFFFFF' },
+  availabilityChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: spacing.sm, marginBottom: spacing.sm },
+  availChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  availChipActive: { backgroundColor: colors.emerald, borderColor: colors.emerald },
+  availChipText: { fontSize: 12, fontWeight: '600', color: colors.slateMedium },
+  availChipTextActive: { color: '#FFFFFF' },
   twoCol: { flexDirection: 'row', gap: spacing.md },
   col: { flex: 1 },
   mapFrame: {

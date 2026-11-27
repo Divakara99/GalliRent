@@ -60,6 +60,27 @@ export function formatCountdown(ms: number): string {
     : `${pad(minutes)}:${pad(seconds)}`;
 }
 
+/** "Available now" / "Available from 12 Dec" — shown on cards and the detail screen. */
+export function availabilityLabel(listing: {
+  available_now?: boolean;
+  available_from?: string | null;
+}): string {
+  if (listing.available_now !== false) return 'Ready for a tenant now';
+  const raw = listing.available_from;
+  if (!raw) return 'Availability date not set';
+  const date = new Date(`${raw}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return 'Availability date not set';
+  const formatted = date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  return `Available from ${formatted}`;
+}
+
+export function availabilityBadge(listing: {
+  available_now?: boolean;
+  available_from?: string | null;
+}): string {
+  return availabilityLabel(listing).replace('Ready for a tenant now', 'Available now');
+}
+
 export function propertyTypeLabel(type: PropertyType): string {
   switch (type) {
     case 'HOUSE': return 'House';

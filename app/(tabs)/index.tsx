@@ -27,6 +27,13 @@ import type { ListingFeedItem, PropertyType } from '@/lib/types';
 
 const PROPERTY_FILTERS: Array<PropertyType | 'ALL'> = ['ALL', 'HOUSE', 'FLAT', 'SHOP', 'COMMERCIAL', 'PG'];
 
+const RENT_PRESETS: { label: string; min?: number; max?: number }[] = [
+  { label: 'Under ₹5k', max: 5000 },
+  { label: '₹5k–10k', min: 5000, max: 10000 },
+  { label: '₹10k–20k', min: 10000, max: 20000 },
+  { label: '₹20k+', min: 20000 },
+];
+
 export default function HomeFeedScreen() {
   const router = useRouter();
   const [listings, setListings] = useState<ListingFeedItem[]>([]);
@@ -36,6 +43,8 @@ export default function HomeFeedScreen() {
   const [propertyType, setPropertyType] = useState<PropertyType | 'ALL'>('ALL');
   const [minRent, setMinRent] = useState('');
   const [maxRent, setMaxRent] = useState('');
+  const [area, setArea] = useState('');
+  const [availableNowOnly, setAvailableNowOnly] = useState(false);
   const [locating, setLocating] = useState(false);
 
   const load = useCallback(async (initial = false) => {
@@ -48,6 +57,8 @@ export default function HomeFeedScreen() {
         propertyType,
         minRent: Number.isFinite(min) ? min : undefined,
         maxRent: Number.isFinite(max) ? max : undefined,
+        area,
+        availableNow: availableNowOnly || undefined,
       });
       setListings(rows);
       // Ad impressions: the first cards this seeker actually sees count as one
@@ -59,7 +70,7 @@ export default function HomeFeedScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [maxRent, minRent, propertyType, query]);
+  }, [area, availableNowOnly, maxRent, minRent, propertyType, query]);
 
   useEffect(() => {
     // Debounced so typing a landmark doesn't fire a request per keystroke.
@@ -131,6 +142,34 @@ export default function HomeFeedScreen() {
           ))}
         </ScrollView>
 
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          {RENT_PRESETS.map((preset) => {
+            const active =
+              (preset.min ? Number(minRent) === preset.min : !minRent) &&
+              (preset.max ? Number(maxRent) === preset.max : !maxRent);
+            return (
+              <Pressable
+                key={preset.label}
+                accessibilityRole="button"
+                onPress={() => {
+                  setMinRent(preset.min ? String(preset.min) : '');
+                  setMaxRent(preset.max ? String(preset.max) : '');
+                }}
+                style={[styles.chip, active && styles.chipActive]}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{preset.label}</Text>
+              </Pressable>
+            );
+          })}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setAvailableNowOnly((previous) => !previous)}
+            style={[styles.chip, availableNowOnly && styles.chipActive]}
+          >
+            <Text style={[styles.chipText, availableNowOnly && styles.chipTextActive]}>Available now</Text>
+          </Pressable>
+        </ScrollView>
+
         <View style={styles.rentRow}>
           <TextInput
             value={minRent}
@@ -147,6 +186,14 @@ export default function HomeFeedScreen() {
             placeholderTextColor={colors.slateLight}
             keyboardType="number-pad"
             style={styles.rentInput}
+          />
+          <TextInput
+            value={area}
+            onChangeText={setArea}
+            placeholder="Area"
+            placeholderTextColor={colors.slateLight}
+            autoCorrect={false}
+            style={[styles.rentInput, styles.areaInput]}
           />
         </View>
       </View>
@@ -171,7 +218,14 @@ export default function HomeFeedScreen() {
               title="No active listings"
               message="Try another landmark, property type or rent range. New approved posts appear here instantly."
               actionTitle="Clear filters"
-              onAction={() => { setQuery(''); setPropertyType('ALL'); setMinRent(''); setMaxRent(''); }}
+              onAction={() => {
+                setQuery('');
+                setPropertyType('ALL');
+                setMinRent('');
+                setMaxRent('');
+                setArea('');
+                setAvailableNowOnly(false);
+              }}
             />
           }
         />
@@ -187,6 +241,7 @@ const styles = StyleSheet.create({
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingHorizontal: spacing.md, minHeight: 46 },
   searchInput: { flex: 1, fontSize: 14, color: colors.slateDark, paddingVertical: 9 },
   locationButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  areaInput: { flex: 0.9 },
   chips: { paddingTop: spacing.md, gap: spacing.sm },
   chip: { paddingHorizontal: 13, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border },
   chipActive: { backgroundColor: colors.emerald, borderColor: colors.emerald },
